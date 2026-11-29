@@ -173,7 +173,9 @@ export default function Relatorios() {
   const chamadosVisiveis = useMemo(() => {
     return linhas.map((linha) => ({
       id: linha.id,
+      ambienteId: linha.ambiente_id,
       categoria: linha.ambiente || "Não informado",
+      componenteId: linha.componente_id,
       componente: linha.componente || "Não informado",
       responsavelNome: linha.tecnico_responsavel || "Não atribuído",
     }));
@@ -211,12 +213,14 @@ export default function Relatorios() {
     const agrupados = {};
 
     chamadosVisiveis.forEach((chamado) => {
-      const nome = chamado.categoria || "Não informado";
-      agrupados[nome] = (agrupados[nome] || 0) + 1;
+      // Agrupa pelo id; sem id, cai para o nome
+      const chave = chamado.ambienteId ?? chamado.categoria;
+
+      agrupados[chave] ??= { chave, nome: chamado.categoria, total: 0 };
+      agrupados[chave].total += 1;
     });
 
-    return Object.entries(agrupados)
-      .map(([nome, total]) => ({ nome, total }))
+    return Object.values(agrupados)
       .sort((a, b) => b.total - a.total)
       .slice(0, 5);
   }, [chamadosVisiveis]);
@@ -226,12 +230,19 @@ export default function Relatorios() {
     const agrupados = {};
 
     chamadosVisiveis.forEach((chamado) => {
-      const nome = chamado.componente || "Não informado";
-      agrupados[nome] = (agrupados[nome] || 0) + 1;
+      // Agrupa pelo id do componente; sem id, cai para nome + ambiente
+      const chave =
+        chamado.componenteId ?? `${chamado.componente}|${chamado.categoria}`;
+
+      agrupados[chave] ??= {
+        chave,
+        nome: `${chamado.componente} (${chamado.categoria})`,
+        total: 0,
+      };
+      agrupados[chave].total += 1;
     });
 
-    return Object.entries(agrupados)
-      .map(([nome, total]) => ({ nome, total }))
+    return Object.values(agrupados)
       .sort((a, b) => b.total - a.total)
       .slice(0, 5);
   }, [chamadosVisiveis]);
@@ -518,14 +529,15 @@ export default function Relatorios() {
                 <div className="relatorio-extra-card">
                   <div className="relatorio-extra-card__cabecalho">
                     <span className="relatorio-extra-card__simbolo relatorio-extra-card__simbolo--azul">
-                      <Building2/>
+                      <Building2 />
                     </span>
                     <h3>Ambientes com mais ocorrências</h3>
                   </div>
 
+                  {/* Ambientes com mais ocorrências */}
                   {ocorrenciasPorAmbiente.length > 0 ? (
                     ocorrenciasPorAmbiente.map((item) => (
-                      <div className="relatorio-extra-linha" key={item.nome}>
+                      <div className="relatorio-extra-linha" key={item.chave}>
                         <span>{item.nome}</span>
                         <strong>{item.total}</strong>
                       </div>
@@ -539,14 +551,15 @@ export default function Relatorios() {
                 <div className="relatorio-extra-card">
                   <div className="relatorio-extra-card__cabecalho">
                     <span className="relatorio-extra-card__simbolo relatorio-extra-card__simbolo--roxo">
-                      <Monitor/>
+                      <Monitor />
                     </span>
                     <h3>Componentes com mais falhas</h3>
                   </div>
 
+                  {/* Componentes com mais falhas */}
                   {componentesComFalha.length > 0 ? (
                     componentesComFalha.map((item) => (
-                      <div className="relatorio-extra-linha" key={item.nome}>
+                      <div className="relatorio-extra-linha" key={item.chave}>
                         <span>{item.nome}</span>
                         <strong>{item.total}</strong>
                       </div>
@@ -561,7 +574,7 @@ export default function Relatorios() {
                   <div className="relatorio-extra-card">
                     <div className="relatorio-extra-card__cabecalho">
                       <span className="relatorio-extra-card__simbolo relatorio-extra-card__simbolo--verde">
-                        <Users/>
+                        <Users />
                       </span>
 
                       <h3>Técnicos com mais ocorrências</h3>

@@ -189,7 +189,7 @@ export default function NovoChamado() {
 
         {/* Nome da ocorrência */}
         <label>
-          Micro / Equipamento
+          Título
 
           <input
             type="text"
