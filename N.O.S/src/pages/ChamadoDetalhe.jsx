@@ -18,6 +18,24 @@ const STATUS_LABEL = {
   cancelada: "Cancelada",
 };
 
+// Status que exigem comentário e que encerram a ocorrência (estados finais)
+const STATUS_EXIGE_COMENTARIO = ["concluida", "cancelada"];
+
+// Padroniza o status (minúsculo, sem acento, sem underscore)
+function normalizarStatus(status) {
+  return String(status ?? "")
+    .trim()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/_/g, " ");
+}
+
+// Ocorrência concluída ou cancelada não pode mais ser alterada
+function statusFinalizado(status) {
+  return STATUS_EXIGE_COMENTARIO.includes(normalizarStatus(status));
+}
+
 // Extrai listas de diferentes formatos de resposta da API
 function extrairLista(resposta, propriedades = []) {
   const candidatos = [
@@ -178,6 +196,7 @@ function normalizarObservacao(item, index) {
       item?.observacao ??
       "",
     data:
+      item?.criada_em ??
       item?.obs_criado_em ??
       item?.criado_em ??
       item?.criadoEm ??
@@ -205,6 +224,12 @@ export default function ChamadoDetalhe() {
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState("");
   const [salvando, setSalvando] = useState(false);
+
+  // Modal de conclusão/cancelamento (comentário obrigatório)
+  const [statusPendente, setStatusPendente] = useState(null);
+  const [comentarioStatus, setComentarioStatus] = useState("");
+  const [erroModal, setErroModal] = useState("");
+  const [salvandoStatus, setSalvandoStatus] = useState(false);
 
   // Atribuição de técnicos
   const [tecnicos, setTecnicos] = useState([]);
@@ -238,8 +263,6 @@ export default function ChamadoDetalhe() {
   // =====================================================
   // FILTRAR TÉCNICOS DISPONÍVEIS
   // =====================================================
-
-
 
   const tecnicosFiltrados = tecnicosDisponiveis.filter((disponivel) => {
     const nome = nomeUsuario(disponivel).toLowerCase();
@@ -319,6 +342,14 @@ export default function ChamadoDetalhe() {
       montado = false;
     };
   }, []);
+
+
+  // Data/hora atual no horário do navegador, no mesmo formato que a tela já exibe
+ function agoraLocal() {
+  const d = new Date();
+  const p = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}.000Z`;
+}
 
   // =====================================================
   // CARREGAR OCORRÊNCIA
@@ -422,8 +453,6 @@ export default function ChamadoDetalhe() {
   // CARREGAR TÉCNICOS DA OCORRÊNCIA
   // =====================================================
 
-
-
   const carregarTecnicos = useCallback(async () => {
     setCarregandoTecnicos(true);
     setErroVinculo("");
@@ -503,22 +532,101 @@ export default function ChamadoDetalhe() {
   // ATUALIZAR STATUS
   // =====================================================
 
-  async function atualizarStatus(novoStatus) {
+  async function atualizarStatus(novoStatus, textoComentario) {
     try {
-      await ocorrenciaService.alterarStatus(
-        chamado.id,
-        novoStatus
-      );
+      // 1. Salva o comentário primeiro. Se falhar, o status não muda
+      if (textoComentario) {
+        await ocorrenciaService.adicionarObservacao(
+          chamado.id,
+          textoComentario
+        );
+      }
+
+      // 2. Depois altera o status
+      await ocorrenciaService.alterarStatus(chamado.id, novoStatus);
 
       setChamado((atual) => ({
         ...atual,
         status: novoStatus,
+        comentarios: textoComentario
+          ? [
+            ...atual.comentarios,
+            {
+              texto: textoComentario,
+              data: agoraLocal(),
+              autor: nomeLogado,
+            }
+          ]
+          : atual.comentarios,
       }));
 
       setErro("");
+      return { ok: true };
     } catch (error) {
       console.error("Erro ao atualizar status:", error);
-      setErro("Não foi possível atualizar o status.");
+      return {
+        ok: false,
+        mensagem:
+          error.response?.data?.message ||
+          "Não foi possível atualizar o status.",
+      };
+    }
+  }
+
+  // Decide se atualiza direto ou se pede o comentário antes
+  async function solicitarMudancaStatus(novoStatus) {
+    // Ocorrência concluída/cancelada não pode ser reaberta nem alterada
+    if (statusFinalizado(chamado.status)) return;
+
+    if (normalizarStatus(novoStatus) === normalizarStatus(chamado.status)) {
+      return;
+    }
+
+    if (STATUS_EXIGE_COMENTARIO.includes(normalizarStatus(novoStatus))) {
+      setComentarioStatus("");
+      setErroModal("");
+      setStatusPendente(novoStatus);
+      return;
+    }
+
+    const resultado = await atualizarStatus(novoStatus);
+    if (!resultado.ok) setErro(resultado.mensagem);
+  }
+
+  function cancelarModalStatus() {
+    if (salvandoStatus) return;
+    setStatusPendente(null);
+    setComentarioStatus("");
+    setErroModal("");
+  }
+
+  async function confirmarStatus() {
+    // Evita duplo envio ou alteração de ocorrência já finalizada
+    if (salvandoStatus || statusFinalizado(chamado.status)) return;
+
+    const texto = comentarioStatus.trim();
+
+    if (texto.length < 10) {
+      setErroModal(
+        normalizarStatus(statusPendente) === "concluida"
+          ? "Descreva o que foi feito para resolver (mínimo de 10 caracteres)."
+          : "Informe o motivo do cancelamento (mínimo de 10 caracteres)."
+      );
+      return;
+    }
+
+    setSalvandoStatus(true);
+    setErroModal("");
+
+    const resultado = await atualizarStatus(statusPendente, texto);
+
+    setSalvandoStatus(false);
+
+    if (resultado.ok) {
+      setStatusPendente(null);
+      setComentarioStatus("");
+    } else {
+      setErroModal(resultado.mensagem);
     }
   }
 
@@ -528,6 +636,9 @@ export default function ChamadoDetalhe() {
 
   async function enviarComentario(event) {
     event.preventDefault();
+
+    // Ocorrência concluída/cancelada não aceita novas observações
+    if (statusFinalizado(chamado.status)) return;
 
     if (!comentario.trim()) return;
 
@@ -545,9 +656,9 @@ export default function ChamadoDetalhe() {
           ...atual.comentarios,
           {
             texto: comentario.trim(),
-            data: new Date().toISOString(),
+            data: agoraLocal(),
             autor: nomeLogado,
-          },
+          }
         ],
       }));
 
@@ -601,7 +712,6 @@ export default function ChamadoDetalhe() {
   // =====================================================
   // DESVINCULAR TÉCNICO
   // =====================================================
-
 
   async function desvincularTecnico(vinculo) {
     const idVinculo = obterIdVinculo(vinculo);
@@ -669,6 +779,10 @@ export default function ChamadoDetalhe() {
   }
 
   if (!chamado) return null;
+
+  // Ocorrência encerrada (concluída ou cancelada)
+  const statusAtual = normalizarStatus(chamado.status);
+  const finalizada = statusFinalizado(chamado.status);
 
   // =====================================================
   // RENDERIZAÇÃO
@@ -768,46 +882,56 @@ export default function ChamadoDetalhe() {
             </ul>
           </div>
 
-          {/* FORMULÁRIO DE COMENTÁRIO */}
+          {/* FORMULÁRIO DE COMENTÁRIO (bloqueado após concluir/cancelar) */}
           <div className="comentario-area">
-            <h3>Adicionar observação</h3>
+            {finalizada ? (
+              <p className="esmaecido">
+                Esta ocorrência foi{" "}
+                {statusAtual === "cancelada" ? "cancelada" : "concluída"} e
+                não aceita novas observações.
+              </p>
+            ) : (
+              <>
+                <h3>Adicionar observação</h3>
 
-            <form
-              className="comentario-formulario"
-              onSubmit={enviarComentario}
-            >
-              {fotoPerfil ? (
-                <img
-                  className="avatar avatar--pequeno"
-                  src={fotoPerfil}
-                  alt={`Foto de ${nomeLogado}`}
-                  style={{ objectFit: "cover" }}
-                />
-              ) : (
-                <span className="avatar avatar--observacao">
-                  {iniciais(nomeLogado)}
-                </span>
-              )}
-
-              <div className="comentario-formulario__campo">
-                <input
-                  type="text"
-                  placeholder="Escreva uma observação..."
-                  value={comentario}
-                  onChange={(event) => setComentario(event.target.value)}
-                  disabled={salvando}
-                  maxLength={1000}
-                />
-
-                <button
-                  type="submit"
-                  className="botao botao--principal botao--pequeno"
-                  disabled={salvando || !comentario.trim()}
+                <form
+                  className="comentario-formulario"
+                  onSubmit={enviarComentario}
                 >
-                  {salvando ? "Enviando..." : "Enviar"}
-                </button>
-              </div>
-            </form>
+                  {fotoPerfil ? (
+                    <img
+                      className="avatar avatar--pequeno"
+                      src={fotoPerfil}
+                      alt={`Foto de ${nomeLogado}`}
+                      style={{ objectFit: "cover" }}
+                    />
+                  ) : (
+                    <span className="avatar avatar--observacao">
+                      {iniciais(nomeLogado)}
+                    </span>
+                  )}
+
+                  <div className="comentario-formulario__campo">
+                    <input
+                      type="text"
+                      placeholder="Escreva uma observação..."
+                      value={comentario}
+                      onChange={(event) => setComentario(event.target.value)}
+                      disabled={salvando}
+                      maxLength={1000}
+                    />
+
+                    <button
+                      type="submit"
+                      className="botao botao--principal botao--pequeno"
+                      disabled={salvando || !comentario.trim()}
+                    >
+                      {salvando ? "Enviando..." : "Enviar"}
+                    </button>
+                  </div>
+                </form>
+              </>
+            )}
           </div>
         </div>
 
@@ -1047,7 +1171,7 @@ export default function ChamadoDetalhe() {
             )}
           </div>
 
-          {/* GERENCIAR STATUS */}
+          {/* GERENCIAR STATUS (bloqueado após concluir/cancelar) */}
 
           {podeGerenciar && (
             <div className="card">
@@ -1058,27 +1182,92 @@ export default function ChamadoDetalhe() {
                   Status
                 </span>
 
-                <CustomSelect
-                  id="chamado-status"
-                  label="Status"
-                  className="selecao-personalizada--status usuarios-perfil-select"
-                  value={chamado.status}
-                  options={Object.entries(STATUS_LABEL).map(
-                    ([valor, rotulo]) => ({
-                      value: valor,
-                      label: rotulo,
-                    })
-                  )}
-                  onChange={(valor) =>
-                    atualizarStatus(valor)
-                  }
-                />
+                {finalizada ? (
+                  <p className="esmaecido">
+                    Ocorrência {STATUS_LABEL[statusAtual]?.toLowerCase()}. O
+                    status não pode mais ser alterado.
+                  </p>
+                ) : (
+                  <CustomSelect
+                    id="chamado-status"
+                    label="Status"
+                    className="selecao-personalizada--status usuarios-perfil-select"
+                    value={chamado.status}
+                    options={Object.entries(STATUS_LABEL).map(
+                      ([valor, rotulo]) => ({
+                        value: valor,
+                        label: rotulo,
+                      })
+                    )}
+                    onChange={(valor) => solicitarMudancaStatus(valor)}
+                  />
+                )}
               </div>
             </div>
           )}
 
         </aside>
       </div>
+
+      {/* MODAL: COMENTÁRIO OBRIGATÓRIO AO CONCLUIR/CANCELAR */}
+      {statusPendente && (
+        <div className="modal-fundo" onClick={cancelarModalStatus}>
+          <div
+            className="modal-status card"
+            role="dialog"
+            aria-modal="true"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2>
+              {normalizarStatus(statusPendente) === "concluida"
+                ? "Concluir ocorrência"
+                : "Cancelar ocorrência"}
+            </h2>
+
+            <label className="formulario__descricao">
+              {normalizarStatus(statusPendente) === "concluida"
+                ? "Comentário da conclusão"
+                : "Motivo do cancelamento"}
+
+              <textarea
+                rows={4}
+                value={comentarioStatus}
+                onChange={(e) => setComentarioStatus(e.target.value)}
+                placeholder={
+                  normalizarStatus(statusPendente) === "concluida"
+                    ? "Descreva o que foi feito para resolver o problema..."
+                    : "Explique por que a ocorrência está sendo cancelada..."
+                }
+                maxLength={1000}
+                disabled={salvandoStatus}
+                autoFocus
+              />
+            </label>
+
+            {erroModal && <p className="formulario__erro">{erroModal}</p>}
+
+            <div className="formulario__acoes">
+              <button
+                type="button"
+                className="botao botao--cancelar"
+                onClick={cancelarModalStatus}
+                disabled={salvandoStatus}
+              >
+                Voltar
+              </button>
+
+              <button
+                type="button"
+                className="botao botao--principal"
+                onClick={confirmarStatus}
+                disabled={salvandoStatus}
+              >
+                {salvandoStatus ? "Salvando..." : "Confirmar"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

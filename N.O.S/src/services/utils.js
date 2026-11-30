@@ -13,12 +13,18 @@ export const PRIORIDADE_LABEL = {
 }
 
 export function formatarData(timestamp) {
-  return new Date(timestamp).toLocaleDateString('pt-BR', {
+  if (!timestamp) return '—'
+
+  const data = new Date(timestamp)
+  if (Number.isNaN(data.getTime())) return '—'
+
+  return data.toLocaleDateString('pt-BR', {
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
+    timeZone: 'UTC', // o banco guarda a hora local; mostra os dígitos como estão
   })
 }
 
