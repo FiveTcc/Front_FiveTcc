@@ -18,20 +18,30 @@ export default function NovoChamado() {
   const [ambienteId, setAmbienteId] = useState("");
   const [ambienteBusca, setAmbienteBusca] = useState("");
   const [componenteBusca, setComponenteBusca] = useState("");
+  const [filtroAmbiente, setFiltroAmbiente] = useState("");
+  const [filtroComponente, setFiltroComponente] = useState("");
 
   // Controle da tela
   const [enviando, setEnviando] = useState(false);
   const [openSelect, setOpenSelect] = useState(null);
+  const [mensagemModal, setMensagemModal] = useState(null);
   const [ambientes, setAmbientes] = useState([]);
   const [componentes, setComponentes] = useState([]);
   const categoriaRef = useRef(null);
   const prioridadeRef = useRef(null);
+  const ambienteRef = useRef(null);
+  const componenteRef = useRef(null);
 
   useEffect(() => {
     if (!openSelect) return;
 
-    const activeSelectRef =
-      openSelect === "categoria" ? categoriaRef : prioridadeRef;
+    const refs = {
+      categoria: categoriaRef,
+      prioridade: prioridadeRef,
+      ambiente: ambienteRef,
+      componente: componenteRef,
+    };
+    const activeSelectRef = refs[openSelect];
     const closeOnOutsidePointerDown = (event) => {
       if (
         activeSelectRef.current &&
@@ -127,7 +137,10 @@ export default function NovoChamado() {
       !ambienteId ||
       prioridade === "Selecione"
     ) {
-      window.alert("Preencha todos os campos obrigatórios.");
+      setMensagemModal({
+        tipo: "erro",
+        texto: "Preencha todos os campos obrigatórios.",
+      });
       return;
     }
 
@@ -150,21 +163,30 @@ export default function NovoChamado() {
 
       console.log("Ocorrência criada:", response);
 
-      window.alert("Chamado criado com sucesso!");
-
-      navigate("/ocorrencias");
+      setMensagemModal({
+        tipo: "sucesso",
+        texto: "Chamado criado com sucesso!",
+      });
 
     } catch (error) {
       console.error("Erro ao criar chamado:", error);
 
-      window.alert(
-        error.response?.data?.message ||
-        "Não foi possível criar o chamado."
-      );
+      setMensagemModal({
+        tipo: "erro",
+        texto:
+          error.response?.data?.message ||
+          "Não foi possível criar o chamado.",
+      });
 
     } finally {
       setEnviando(false);
     }
+  }
+
+  function fecharMensagemModal() {
+    const navegacaoAposFechar = mensagemModal?.tipo === "sucesso";
+    setMensagemModal(null);
+    if (navegacaoAposFechar) navigate("/ocorrencias");
   }
 
   return (
@@ -298,60 +320,149 @@ export default function NovoChamado() {
         {/* Ambiente e componente */}
         <div className="formulario__linha">
 
-          <label>
-            Ambiente
+          <div className="personalizado-selecao" ref={ambienteRef}>
+            <span className="personalizado-selecao__rotulo">
+              Ambiente
+            </span>
 
-            <input
-              type="search"
-              list="ambientes-novo-chamado"
-              value={ambienteBusca}
-              onChange={(event) => {
-                const nome = event.target.value;
-                setAmbienteBusca(nome);
-                const ambiente = ambientes.find(
-                  (item) => item.nome.toLowerCase() === nome.toLowerCase()
-                );
-                setAmbienteId(ambiente ? String(ambiente.id) : "");
-              }}
-              placeholder="Digite o nome do ambiente"
-              required
-            />
-            <datalist id="ambientes-novo-chamado">
-              {ambientes.map((item) => (
-                <option key={item.id} value={item.nome} />
-              ))}
-            </datalist>
-          </label>
+            <div
+              className={`personalizado-selecao__acionador personalizado-selecao__acionador--digitavel ${
+                openSelect === "ambiente" ? "esta-aberto" : ""
+              }`}
+            >
+              <input
+                type="text"
+                value={ambienteBusca}
+                onFocus={() => setOpenSelect("ambiente")}
+                onChange={(event) => {
+                  const texto = event.target.value;
+                  setAmbienteBusca(texto);
+                  setFiltroAmbiente(texto);
+                  setOpenSelect("ambiente");
 
-          <label>
-            Componente
+                  const ambiente = ambientes.find(
+                    (item) => item.nome.toLowerCase() === texto.toLowerCase()
+                  );
+                  setAmbienteId(ambiente ? String(ambiente.id) : "");
 
-            <input
-              type="search"
-              list="componentes-novo-chamado"
-              value={componenteBusca}
-              onChange={(event) => {
-                const nome = event.target.value;
-                setComponenteBusca(nome);
-                const componente = componentes.find(
-                  (item) => item.nome.toLowerCase() === nome.toLowerCase()
-                );
-                setComponenteId(componente ? String(componente.id) : "");
-              }}
-              placeholder={
-                ambienteId
-                  ? "Digite o nome do componente"
-                  : "Selecione um ambiente primeiro"
-              }
-              disabled={!ambienteId}
-              required
-            />
-            <datalist id="componentes-novo-chamado">
-              {componentes.map((item) => (
-                <option key={item.id} value={item.nome} />
-              ))}
-            </datalist>
-          </label>
+                  if (!ambiente) {
+                    setComponenteId("");
+                    setComponenteBusca("");
+                  }
+                }}
+                placeholder="Digite o nome do ambiente"
+                aria-label="Ambiente"
+                required
+              />
+              <span className="personalizado-selecao__seta">▾</span>
+            </div>
+
+            {openSelect === "ambiente" && (
+              <div
+                className="personalizado-selecao__menu"
+                role="listbox"
+                aria-label="Ambiente"
+              >
+                {ambientes
+                  .filter((item) =>
+                    item.nome
+                      .toLowerCase()
+                      .includes(filtroAmbiente.toLowerCase())
+                  )
+                  .map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      className={`personalizado-selecao__opcao ${
+                        ambienteId === String(item.id) ? "esta-selecionado" : ""
+                      }`}
+                      onClick={() => {
+                        setAmbienteId(String(item.id));
+                        setAmbienteBusca(item.nome);
+                        setComponenteId("");
+                        setComponenteBusca("");
+                        setOpenSelect(null);
+                      }}
+                    >
+                      {item.nome}
+                    </button>
+                  ))}
+              </div>
+            )}
+          </div>
+
+          <div className="personalizado-selecao" ref={componenteRef}>
+            <span className="personalizado-selecao__rotulo">
+              Componente
+            </span>
+
+            <div
+              className={`personalizado-selecao__acionador personalizado-selecao__acionador--digitavel ${
+                openSelect === "componente" ? "esta-aberto" : ""
+              }`}
+            >
+              <input
+                type="text"
+                value={componenteBusca}
+                onFocus={() => {
+                  if (ambienteId) setOpenSelect("componente");
+                }}
+                onChange={(event) => {
+                  if (!ambienteId) return;
+
+                  const texto = event.target.value;
+                  setComponenteBusca(texto);
+                  setFiltroComponente(texto);
+                  setOpenSelect("componente");
+
+                  const componente = componentes.find(
+                    (item) => item.nome.toLowerCase() === texto.toLowerCase()
+                  );
+                  setComponenteId(componente ? String(componente.id) : "");
+                }}
+                placeholder={
+                  ambienteId
+                    ? "Digite o nome do componente"
+                    : "Selecione um ambiente primeiro"
+                }
+                aria-label="Componente"
+                disabled={!ambienteId}
+                required
+              />
+              <span className="personalizado-selecao__seta">▾</span>
+            </div>
+
+            {openSelect === "componente" && (
+              <div
+                className="personalizado-selecao__menu"
+                role="listbox"
+                aria-label="Componente"
+              >
+                {componentes
+                  .filter((item) =>
+                    item.nome
+                      .toLowerCase()
+                      .includes(filtroComponente.toLowerCase())
+                  )
+                  .map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      className={`personalizado-selecao__opcao ${
+                        componenteId === String(item.id) ? "esta-selecionado" : ""
+                      }`}
+                      onClick={() => {
+                        setComponenteId(String(item.id));
+                        setComponenteBusca(item.nome);
+                        setOpenSelect(null);
+                      }}
+                    >
+                      {item.nome}
+                    </button>
+                  ))}
+              </div>
+            )}
+          </div>
 
         </div>
 
@@ -391,6 +502,44 @@ export default function NovoChamado() {
         </div>
 
       </form>
+
+      {mensagemModal && (
+        <div
+          className="novo-chamado-modal-fundo"
+          onClick={fecharMensagemModal}
+          role="presentation"
+        >
+          <div
+            className={`novo-chamado-modal novo-chamado-modal--${mensagemModal.tipo}`}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="novo-chamado-modal-titulo"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="novo-chamado-modal__icone" aria-hidden="true">
+              {mensagemModal.tipo === "sucesso" ? "✓" : "!"}
+            </div>
+
+            <h2 id="novo-chamado-modal-titulo">
+              {mensagemModal.tipo === "sucesso"
+                ? "Chamado criado"
+                : "Não foi possível continuar"}
+            </h2>
+
+            <p>{mensagemModal.texto}</p>
+
+            <button
+              type="button"
+              className="botao botao--principal"
+              onClick={fecharMensagemModal}
+              autoFocus
+            >
+              OK
+            </button>
+          </div>
+        </div>
+      )}
+
     </div>
   );
 }

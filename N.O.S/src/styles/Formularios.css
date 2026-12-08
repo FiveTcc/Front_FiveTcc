@@ -204,75 +204,27 @@ textarea {
 
 /* Menu de opções no formulário de novo chamado */
 .card__novochamado .personalizado-selecao__menu {
+  max-height: 142px;
   padding: 8px;
   border-radius: 18px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) var(--surface);
 }
 
-.card__novochamado .personalizado-selecao__opcao {
-  width: 100%;
-  min-height: 42px;
-  margin: 0;
-  padding: 9px 11px;
-  border: 1px solid transparent;
-  border-radius: 10px;
-  color: var(--text);
-  font-weight: 700;
+.card__novochamado .personalizado-selecao__menu::-webkit-scrollbar {
+  width: 8px;
 }
 
-.card__novochamado .personalizado-selecao__opcao.esta-selecionado {
-  background: var(--surface-2);
-  border-color: var(--panel-input-border);
+.card__novochamado .personalizado-selecao__menu::-webkit-scrollbar-track {
+  background: var(--surface);
+  border-radius: 8px;
 }
 
-.card__novochamado .personalizado-selecao__opcao:hover {
-  background: var(--surface-3);
-  color: var(--text);
-}
-
-/* ---------- Tabela ---------- */
-.tabela {
-  width: 100%;
-  border-collapse: collapse;
-}
-.tabela th {
-  text-align: left;
-  font-size: 0.7rem;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--text-faint);
-  font-weight: 600;
-  padding: 14px 16px;
-  border-bottom: 1px solid var(--border);
-}
-.tabela td {
-  padding: 13px 16px;
-  border-bottom: 1px solid var(--border);
-  font-size: 0.88rem;
-}
-.tabela tr:last-child td {
-  border-bottom: none;
-}
-.tabela tr:hover td {
-  background: var(--surface-2);
-}
-.tabela__codigo {
-  font-family: var(--font-mono);
-  font-size: 0.8rem;
-  color: var(--text-dim);
-  text-decoration: none;
-}
-.tabela__titulo {
-  font-weight: 500;
-  text-decoration: none;
-  color: var(--text);
-}
-.tabela__titulo:hover {
-  color: var(--accent);
-}
-
-/* Linha divisória acima da tabela quando ela está dentro de um card--tabela */
-.card.card--tabela .tabela thead th {
-  border-top: 1px solid var(--border);
+.card__novochamado .personalizado-selecao__menu::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 8px;
 }
 
 /* ---------- Estado vazio ---------- */
@@ -437,4 +389,137 @@ textarea {
   color: var(--text-faint);
   font-size: 0.78rem;
   overflow-wrap: anywhere;
+}
+
+.card__novochamado .personalizado-selecao__acionador--digitavel {
+  padding: 0 12px;
+}
+
+.card__novochamado .personalizado-selecao__acionador--digitavel input {
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+  border: 0 !important;
+  outline: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--text);
+  padding: 0;
+}
+
+.card__novochamado .personalizado-selecao__acionador--digitavel input::placeholder {
+  color: var(--text);
+}
+
+/* ---------- Tabela ---------- */
+.tabela {
+  width: 100%;
+  border-collapse: collapse;
+}
+.tabela th {
+  text-align: left;
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-faint);
+  font-weight: 600;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.tabela td {
+  padding: 13px 16px;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.88rem;
+}
+.tabela tr:last-child td {
+  border-bottom: none;
+}
+.tabela tr:hover td {
+  background: var(--surface-2);
+}
+.tabela__codigo {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  color: var(--text-dim);
+  text-decoration: none;
+}
+.tabela__titulo {
+  font-weight: 500;
+  text-decoration: none;
+  color: var(--text);
+}
+.tabela__titulo:hover {
+  color: rgba(0, 81, 255, 0.671);
+}
+
+/* Linha divisória acima da tabela quando ela está dentro de um card--tabela */
+.card.card--tabela .tabela thead th {
+  border-top: 1px solid var(--border);
+}
+
+/* Modal de feedback do novo chamado */
+.novo-chamado-modal-fundo {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.62);
+  backdrop-filter: blur(3px);
+}
+
+.novo-chamado-modal {
+  width: min(420px, 100%);
+  box-sizing: border-box;
+  padding: 28px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: var(--shadow-card);
+  text-align: center;
+}
+
+.novo-chamado-modal__icone {
+  width: 58px;
+  height: 58px;
+  display: grid;
+  place-items: center;
+  margin: 0 auto 14px;
+  border-radius: 50%;
+  font-size: 2rem;
+  font-weight: 800;
+}
+
+.novo-chamado-modal--sucesso .novo-chamado-modal__icone {
+  background: rgba(34, 197, 94, 0.16);
+  color: #22c55e;
+}
+
+.novo-chamado-modal--erro .novo-chamado-modal__icone {
+  background: rgba(239, 68, 68, 0.16);
+  color: #ef4444;
+}
+
+.novo-chamado-modal h2 {
+  margin: 0 0 8px;
+  font-size: 1.25rem;
+}
+
+.novo-chamado-modal p {
+  margin: 0 0 22px;
+  color: var(--text-dim);
+  line-height: 1.5;
+}
+
+.novo-chamado-modal__acoes {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.novo-chamado-modal .botao {
+  min-width: 120px;
 }

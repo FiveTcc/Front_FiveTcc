@@ -63,6 +63,8 @@ export default function Usuarios() {
   const [carregando, setCarregando] = useState(true)
   const [salvando, setSalvando] = useState(false)
   const [alterandoStatusId, setAlterandoStatusId] = useState(null)
+  const [confirmacaoStatus, setConfirmacaoStatus] = useState(null)
+  const [mensagemModal, setMensagemModal] = useState(null)
 
   const [mostrarNotificacoes, setMostrarNotificacoes] = useState(false)
   const notificacoesRef = useRef(null)
@@ -231,6 +233,7 @@ export default function Usuarios() {
         }
 
         setSucesso('Usuário atualizado com sucesso!')
+        setMensagemModal({ tipo: 'sucesso', texto: 'Usuário atualizado com sucesso!' })
       } else {
         // -----------------------------------------------
         // CADASTRAR USUÁRIO
@@ -247,6 +250,7 @@ export default function Usuarios() {
         await userService.cadastrarUsuario(dadosUsuario)
 
         setSucesso('Usuário cadastrado com sucesso!')
+        setMensagemModal({ tipo: 'sucesso', texto: 'Usuário cadastrado com sucesso!' })
       }
 
       // Limpar formulário e voltar ao cadastro
@@ -278,27 +282,30 @@ export default function Usuarios() {
   // ATIVAR / INATIVAR USUÁRIO
   // =====================================================
 
-  async function handleToggleAtivo(usuario) {
+  function solicitarAlteracaoStatus(usuario) {
     limparMensagens()
+    setConfirmacaoStatus(usuario)
+  }
 
+  async function confirmarAlteracaoStatus() {
+    if (!confirmacaoStatus) return
+
+    const usuario = confirmacaoStatus
     const vaiAtivar = usuario.ativo === false
-    const acao = vaiAtivar ? 'ativar' : 'inativar'
-    const confirmado = window.confirm(
-      `Deseja realmente ${acao} o usuário "${usuario.nome}"?`
-    )
 
-    if (!confirmado) return
+    setConfirmacaoStatus(null)
 
     try {
       setAlterandoStatusId(usuario.id)
 
       await userService.inativarUsuario(usuario.id)
 
-      setSucesso(
-        vaiAtivar
-          ? `Usuário ${usuario.nome} ativado com sucesso.`
-          : `Usuário ${usuario.nome} inativado com sucesso.`
-      )
+      const textoSucesso = vaiAtivar
+        ? `Usuário ${usuario.nome} ativado com sucesso.`
+        : `Usuário ${usuario.nome} inativado com sucesso.`
+
+      setSucesso(textoSucesso)
+      setMensagemModal({ tipo: 'sucesso', texto: textoSucesso })
 
       await carregarUsuarios()
     } catch (error) {
@@ -650,7 +657,7 @@ export default function Usuarios() {
                     <button
                       type="button"
                       className={`botao ${u.ativo === false ? 'botao--ativar' : 'botao--inativar'}`}
-                      onClick={() => handleToggleAtivo(u)}
+                      onClick={() => solicitarAlteracaoStatus(u)}
                       disabled={alterandoStatusId === u.id}
                       style={{ marginLeft: 15 }}
                     >
@@ -673,6 +680,87 @@ export default function Usuarios() {
         </table>
 
       </div>
+
+      {/* MODAL DE CONFIRMAÇÃO */}
+
+      {confirmacaoStatus && (
+        <div
+          className="novo-chamado-modal-fundo"
+          onClick={() => setConfirmacaoStatus(null)}
+          role="presentation"
+        >
+          <div
+            className="novo-chamado-modal novo-chamado-modal--erro"
+            role="dialog"
+            aria-modal="true"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="novo-chamado-modal__icone" aria-hidden="true">?</div>
+            <h2>
+              {confirmacaoStatus.ativo === false
+                ? 'Ativar usuário'
+                : 'Inativar usuário'}
+            </h2>
+            <p>
+              Tem certeza que deseja{' '}
+              {confirmacaoStatus.ativo === false ? 'ativar' : 'inativar'}{' '}
+              o usuário "{confirmacaoStatus.nome}"?
+            </p>
+
+            <div className="novo-chamado-modal__acoes">
+              <button
+                type="button"
+                className="botao botao--transparente"
+                onClick={() => setConfirmacaoStatus(null)}
+              >
+                Cancelar
+              </button>
+
+              <button
+                type="button"
+                className="botao botao--principal"
+                onClick={confirmarAlteracaoStatus}
+              >
+                {confirmacaoStatus.ativo === false
+                  ? 'Ativar usuário'
+                  : 'Inativar usuário'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL DE MENSAGEM */}
+
+      {mensagemModal && (
+        <div
+          className="novo-chamado-modal-fundo"
+          onClick={() => setMensagemModal(null)}
+          role="presentation"
+        >
+          <div
+            className={`novo-chamado-modal novo-chamado-modal--${mensagemModal.tipo}`}
+            role="dialog"
+            aria-modal="true"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="novo-chamado-modal__icone" aria-hidden="true">
+              {mensagemModal.tipo === 'sucesso' ? '✓' : '!'
+              }
+            </div>
+            <h2>{mensagemModal.tipo === 'sucesso' ? 'Operação concluída' : 'Não foi possível continuar'}</h2>
+            <p>{mensagemModal.texto}</p>
+            <button
+              type="button"
+              className="botao botao--principal"
+              onClick={() => setMensagemModal(null)}
+              autoFocus
+            >
+              OK
+            </button>
+          </div>
+        </div>
+      )}
 
     </div>
   )

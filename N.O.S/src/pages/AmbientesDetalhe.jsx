@@ -236,7 +236,10 @@ export default function AmbientesDetalhe() {
         });
         setTipos(listaTipos);
 
-        const primeiroTipo = listaTipos[0];
+        const primeiroTipo = listaTipos.find((tipo) => {
+          const nome = String(tipo?.compo_tipo ?? tipo?.nome ?? tipo?.tipo ?? "").trim();
+          return nome && !/^\{\{.*\}\}$/.test(nome);
+        });
         setNovo((atual) => ({
           ...atual,
           tipoId: String(primeiroTipo?.id_compo_tipo ?? primeiroTipo?.id ?? primeiroTipo?.compo_tipo_id ?? ""),
@@ -268,7 +271,12 @@ export default function AmbientesDetalhe() {
   const tiposDisponiveis = useMemo(() => tipos.map((tipo) => ({
     id: tipo.id_compo_tipo ?? tipo.id ?? tipo.compo_tipo_id,
     nome: tipo.compo_tipo ?? tipo.nome ?? tipo.tipo,
-  })).filter((tipo) => tipo.id && tipo.nome), [tipos]);
+  })).filter((tipo) => {
+    if (!tipo.id || !tipo.nome) return false;
+
+    const nome = String(tipo.nome).trim();
+    return nome && !/^\{\{.*\}\}$/.test(nome);
+  }), [tipos]);
   const opcoesTipoComponente = tiposDisponiveis.length
     ? tiposDisponiveis.map((tipo) => ({
       value: String(tipo.id),
