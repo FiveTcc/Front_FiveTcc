@@ -60,10 +60,24 @@
   background: #1d4fc4;
 }
 .botao--secundario {
-  background: #2c4a7a;
+  background: #375483;
+  color: #ffffff;
+  border-color: #375483;
+}
+.botao--secundario:hover:not(:disabled) {
+  background: #2f4770;
+  border-color: var(--accent);
+}
+
+:root[data-theme="dark"] .botao--secundario,
+html[data-theme="dark"] .botao--secundario {
+  background: #375483;
   color: var(--text);
 }
-.botao--secundario:hover {
+
+:root[data-theme="dark"] .botao--secundario:hover:not(:disabled),
+html[data-theme="dark"] .botao--secundario:hover:not(:disabled) {
+  background: #375483;
   border-color: var(--accent);
 }
 .botao--cancelar {
