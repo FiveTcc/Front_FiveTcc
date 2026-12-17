@@ -65,6 +65,18 @@ const atribuicaoTecnicoService = {
       throw error
     }
   },
+
+  // Técnico assume a ocorrência
+   async assumirOcorrencia(idOcor) {
+    try {
+      const response = await api.post(`/atribuicaoTecnicos/${idOcor}/assumirOcor`);
+      return response.data;
+    } catch (error) {
+      console.error("Erro ao assumir ocorrência:", error);
+      throw error;
+    }
+  },
+
 }
 
 export default atribuicaoTecnicoService

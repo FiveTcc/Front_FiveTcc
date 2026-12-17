@@ -246,6 +246,10 @@ export default function ChamadoDetalhe() {
 
   const nomeLogado = nomePerfil || nomeUsuario(usuario);
 
+  // Tecnico assume a ocorrência
+  const [assumindo, setAssumindo] = useState(false);
+  const [confirmandoAssumir, setConfirmandoAssumir] = useState(false);
+
   // Identificação do perfil
   const perfil = String(
     usuario?.user_tipo ||
@@ -345,11 +349,11 @@ export default function ChamadoDetalhe() {
 
 
   // Data/hora atual no horário do navegador, no mesmo formato que a tela já exibe
- function agoraLocal() {
-  const d = new Date();
-  const p = (n) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}.000Z`;
-}
+  function agoraLocal() {
+    const d = new Date();
+    const p = (n) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}.000Z`;
+  }
 
   // =====================================================
   // CARREGAR OCORRÊNCIA
@@ -755,6 +759,32 @@ export default function ChamadoDetalhe() {
   }
 
   // =====================================================
+  // TECNICO ASSUMIR OCORRENCIA
+  // =====================================================
+
+
+  async function assumirOcorrencia() {
+    setAssumindo(true);
+    setErroVinculo("");
+    setSucessoVinculo("");
+
+    try {
+      await atribuicaoTecnicoService.assumirOcorrencia(chamado.id);
+      await carregarTecnicos();
+      setSucessoVinculo("Ocorrência assumida com sucesso.");
+    } catch (error) {
+      console.error("Erro ao assumir ocorrência:", error);
+      setErroVinculo(
+        error.response?.data?.message ||
+        "Não foi possível assumir a ocorrência."
+      );
+    } finally {
+      setAssumindo(false);
+      setConfirmandoAssumir(false);
+    }
+  }
+
+  // =====================================================
   // ESTADOS DE CARREGAMENTO
   // =====================================================
 
@@ -784,6 +814,14 @@ export default function ChamadoDetalhe() {
   const statusAtual = normalizarStatus(chamado.status);
   const finalizada = statusFinalizado(chamado.status);
 
+  const idLogado = usuario?.id_user ?? usuario?.id;
+
+  const jaResponsavel = tecnicos.some(
+    (vinculo) => Number(dadosTecnico(vinculo).id_user) === Number(idLogado)
+  );
+
+  const podeAssumir =
+    perfil === "tecnico" && !finalizada && !carregandoTecnicos && !jaResponsavel;
   // =====================================================
   // RENDERIZAÇÃO
   // =====================================================
@@ -1041,6 +1079,18 @@ export default function ChamadoDetalhe() {
               </div>
             )}
 
+            {/* TÉCNICO ASSUME A OCORRÊNCIA */}
+            {podeAssumir && (
+              <button
+                type="button"
+                className="botao botao--principal"
+                onClick={() => setConfirmandoAssumir(true)}
+                disabled={assumindo}
+              >
+                {assumindo ? "Assumindo..." : "Assumir ocorrência"}
+              </button>
+            )}
+
             {/* ADICIONAR TÉCNICO - SOMENTE ADMIN */}
             {ehAdmin && (
               <div className="tecnico-vinculo-formulario">
@@ -1208,6 +1258,49 @@ export default function ChamadoDetalhe() {
 
         </aside>
       </div>
+
+      {/* MODAL: CONFIRMAR ATRIBUIÇÃO */}
+      {confirmandoAssumir && (
+        <div
+          className="modal-fundo"
+          onClick={() => !assumindo && setConfirmandoAssumir(false)}
+        >
+          <div
+            className="modal-status card"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="titulo-assumir"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2 id="titulo-assumir">Assumir ocorrência</h2>
+
+            <p className="esmaecido">
+              Deseja assumir a responsabilidade pela ocorrência #{chamado.numero} -{" "}
+              {chamado.titulo}?
+            </p>
+
+            <div className="formulario__acoes">
+              <button
+                type="button"
+                className="botao botao--cancelar"
+                onClick={() => setConfirmandoAssumir(false)}
+                disabled={assumindo}
+              >
+                Voltar
+              </button>
+
+              <button
+                type="button"
+                className="botao botao--principal"
+                onClick={assumirOcorrencia}
+                disabled={assumindo}
+              >
+                {assumindo ? "Assumindo..." : "Confirmar"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* MODAL: COMENTÁRIO OBRIGATÓRIO AO CONCLUIR/CANCELAR */}
       {statusPendente && (

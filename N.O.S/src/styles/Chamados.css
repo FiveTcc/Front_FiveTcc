@@ -523,6 +523,20 @@
   cursor: not-allowed;
 }
 
+/* Botão do técnico assumir a ocorrência */
+
+.chamado-detalhe-pagina .tecnico-assumir {
+  width: 100%;
+  min-height: 42px;
+  margin-top: 12px;
+  justify-content: center;
+}
+
+.chamado-detalhe-pagina .tecnico-assumir:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
 /* Formulário de atribuição */
 
 .chamado-detalhe-pagina .tecnico-vinculo-formulario {
